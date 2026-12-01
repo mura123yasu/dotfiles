@@ -76,3 +76,10 @@ SubagentStop フックを追加し、カスタムサブエージェント（revi
   付与されているのを観測した）。これは報告の injection 耐性を上げるものであり、本提案が狙う
   「報告の形式的な契約（`path:line` や出典 URL の有無）」の検証とは別軸のため、本提案の必要性は
   変わらないと判断。次回サイクルで引き続き再提示する
+- 2026-12-01: 保留を継続（status: proposed のまま）。公式 CHANGELOG v2.1.331 で
+  「`SubagentStop` フックがサブエージェントの最終応答を待ってから発火するよう修正された」
+  ことを確認した（https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md ）。
+  従来はタイミングがずれ、`last_assistant_message` が最終報告と一致しないまま発火する
+  可能性があったことを示唆しており、本提案が前提としていた「SubagentStop の入力 JSON から
+  最終報告本文を確実に取り出せる」という仮定の信頼度がさらに上がった。実装時の技術的リスクは
+  これで一段階低くなったと判断し、次回サイクルで引き続き再提示する

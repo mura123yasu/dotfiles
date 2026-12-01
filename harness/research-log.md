@@ -12,6 +12,48 @@
 
 -->
 
+## 2026-12-01
+
+- 確認した範囲: CHANGELOG v2.1.333 まで（v2.1.326〜333 を精査。v2.1.221〜267 は依然未精査のまま
+  残存）/ 公式ドキュメント hooks・sub-agents・settings を本日時点で再確認（`settings-reference.md`
+  本体は未精読のまま次回へ） / Anthropic News・Engineering ブログを 2026-12-01 まで確認
+  （Engineering 最新は 2026-11-25「Messages API の Rust 移行」、ハーネス関連度低。News は
+  IPO 関連発表のみで新規機能発表なし）/ コミュニティは前回確認済みソースの更新なしを確認した上で
+  無人実行（scheduled task・/loop）の運用ノウハウを中心に調査（dev.to・wotai.co は
+  getaddrinfo 失敗でアクセス不可、既知の403制約と合わせて該当ドメイン系は引き続き調査困難）
+- 主な発見: (1) v2.1.330 で scheduled task・`/loop` の自動失効が7日→30日に延長（既存タスクは
+  旧7日のまま遡及適用されない）。本リポジトリの `/harness-improve` 定期実行自体が scheduled task
+  経由のため、失効に気づかず放置するとサイクルが無言で止まるリスクがあり起案した。(2) v2.1.332 で
+  `PreSkillShellCommand` フックが新設され、スキル読み込み時のインラインシェルコマンド実行を
+  拒否できるようになった。`harness-improve/SKILL.md` 自身が Context 節でインラインシェル
+  コマンドを3本使っており、既存の `guard.sh`（PreToolUse/Bash 用）の対象外だったため監査の
+  隙間を塞ぐ提案を起案した。(3) v2.1.333 で `/code-review` がリポジトリ直下の `REVIEW.md` を
+  自動参照するようになった。本リポジトリ固有のレビュー観点（Mac/WSL 両対応、ハーネス本体変更の
+  影響範囲、個人用リポジトリゆえの過剰な一般化回避）を明文化する提案を起案した。(4) v2.1.331 で
+  `SubagentStop` フックがサブエージェントの最終応答を待ってから発火するよう修正され、保留中の
+  `20260719-subagent-report-contract.md` が前提とする「最終報告本文を確実に取り出せる」という
+  仮定の信頼度がさらに上がったため追記した（起案数には含めない）。(5) v2.1.330 で、`model`
+  フィールドを持つスキル（`context: fork` 以外）は subagent・fork・compaction・`/recap`
+  実行時もセッションのモデルを使うよう変更されたが、本リポジトリの SKILL.md に `model:`
+  frontmatter を持つものは存在しないため（カスタム *エージェント* の `model:` とは別物）、
+  現時点では対象外と判断し起案しなかった。(6) v2.1.330 で `rm` の安全確認対象が拡大されたが、
+  本リポジトリは `rm` 系コマンドを permissions.deny で一律拒否済みのため影響なし。(7)
+  `asyncRewake` hook の無限再起動バグ修正（v2.1.333、`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` で
+  上限変更可）を確認したが、本リポジトリの hooks は `asyncRewake` を使用していないため対象外。
+  (8) auto mode が広すぎる allow ルールをより積極的に無視するようになった変更（v2.1.327/328）を
+  確認したが、本リポジトリの `permissions.allow` は具体的なコマンドのみで広域ワイルドカードを
+  使っていないため影響なし
+- 提案: 新規起案3件（いずれも status: proposed）→ `20261201-skill-shell-command-guard.md`、
+  `20261201-review-md-code-review.md`、`20261201-scheduled-task-expiry-note.md`。既存の保留提案
+  `20260719-subagent-report-contract.md` に新知見（SubagentStop タイミング修正）を追記
+  （起案数には含めない）
+- 備考: 本サイクルから、定期調査は固定ブランチ `harness/research-inbox`（本リポジトリでは
+  環境が自動生成した `harness/research-inbox-a8rjtr`）に積む運用に切り替えた（PR #68
+  「未マージの定期調査 PR 7本を統合」の方針を継承）。未マージの旧 PR 群から統合された
+  13件の保留提案（`20260815`〜`20261115` 日付、いずれも status: proposed）がこの運用への
+  切り替えで本ブランチに既に乗っている。次回サイクルも同じ固定ブランチ名を使うこと
+  （新しいブランチ・PR を作らない）
+
 ## 2026-11-15
 
 - 確認した範囲: CHANGELOG v2.1.268〜v2.1.325（最新。v2.1.221〜267 は未精査のまま残っており次回継続可）/
