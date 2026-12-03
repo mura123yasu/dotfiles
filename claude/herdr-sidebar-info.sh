@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # herdr のサイドバーの 2 行目に出す情報を送る（表示位置は ~/.config/herdr/config.toml）。
 #
-# - Agents 2 行目: 「done · 3m ago / RC」
+# - Agents 2 行目: 「done · RC」
 #   状態の単語は状態ごとのトークン（$st_working / $st_done / $st_blocked / $st_idle）に入れて、
-#   色は config.toml で単語にだけ付ける。残り（経過時間・RC）は $rest に入れて色なしで出す
+#   色は config.toml で単語にだけ付ける。RC（リモートコントロール接続中）は $rest に入れて色なしで出す
 # - Spaces 2 行目: 「3 sessions / 1 done / 1 working」（$summary）
 #
 # 呼ばれ方は 2 通り:
 # - statusline-command.sh から、statusline の入力 JSON を stdin に渡して（引数なし）。
-#   経過時間に使う transcript のパスと RC の有無を覚えて表示を更新し、見張り役が居なければ起動する。
+#   RC の有無を覚えて表示を更新し、見張り役が居なければ起動する。
 #   statusline は頻繁に走るので 10 秒に 1 回まで
 # - `--watch`: 見張り役。herdr の状態が変わるのを `herdr agent wait` で待って、すぐ表示を更新する。
 #   statusline は承認待ちの画面などで再描画されないので、statusline だけだと状態の表示が遅れる。
@@ -28,33 +28,13 @@ key="${HERDR_PANE_ID//[^A-Za-z0-9]/_}"
 
 # --- 表示を作って送る: render <status> <pane_id> ---
 render() {
-  local status="$1" pane_id="$2" now ago="" transcript rc mtime d state_key rest k
-  now=$(date +%s)
-  transcript=$(cat "$cache_dir/$key.transcript" 2>/dev/null)
-  rc=$(cat "$cache_dir/$key.rc" 2>/dev/null)
-
-  # 最後に動いてからの時間（処理中は出さない）
-  if [ "$status" != "working" ] && [ -n "$transcript" ] && [ -f "$transcript" ]; then
-    mtime=$(stat -c %Y "$transcript" 2>/dev/null || stat -f %m "$transcript" 2>/dev/null)
-    if [ -n "$mtime" ]; then
-      d=$((now - mtime))
-      if [ "$d" -lt 60 ]; then
-        ago="just now"
-      elif [ "$d" -lt 3600 ]; then
-        ago="$((d / 60))m ago"
-      elif [ "$d" -lt 86400 ]; then
-        ago="$((d / 3600))h ago"
-      else
-        ago="$((d / 86400))d ago"
-      fi
-    fi
-  fi
+  local status="$1" pane_id="$2" rest state_key k
+  rest=$(cat "$cache_dir/$key.rc" 2>/dev/null)
 
   case "$status" in
     working | done | blocked) state_key="$status" ;;
     *) state_key="idle"; status="${status:-idle}" ;;
   esac
-  rest=$(printf '%s\n' "$ago" "$rc" | awk 'NF' | paste -sd '/' - | sed 's#/# / #g')
 
   local args=(
     # 以前の版が送っていた token と状態ラベルを消す
@@ -117,7 +97,7 @@ if [ "${1:-}" = "--watch" ]; then
     render "$status" "$pane_id"
     summary "$ws_id"
 
-    # いまと違う状態になるまで待つ（5 分ごとに起きて経過時間も更新する）
+    # いまと違う状態になるまで待つ（取りこぼしに備えて 5 分ごとにも起きる）
     until_args=()
     for s in idle working blocked done unknown; do
       [ "$s" = "$status" ] || until_args+=(--until "$s")
@@ -143,8 +123,6 @@ lock="$cache_dir/$key.lock"
 mkdir "$lock" 2>/dev/null || exit 0
 trap 'rmdir "$lock" 2>/dev/null' EXIT
 printf '%s' "$now" >"$stamp"
-
-printf '%s' "$input" | jq -r '.transcript_path // empty' 2>/dev/null >"$cache_dir/$key.transcript"
 
 # リモートコントロールにつながっているか。statusline の入力には無いので、
 # Claude Code がプロセスごとに書く ~/.claude/sessions/<pid>.json を見る。
