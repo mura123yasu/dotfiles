@@ -2,20 +2,30 @@ onboarding = false
 
 [ui]
 # workspace（スペース）はカテゴリ単位（例: Copilot エージェント / GAS アプリ / よろず）で、
-# その中のタブ 1 つが Claude Code の 1 セッション。タブが 1 つのときはタブバー（「1 +」の行）を出さない
-hide_tab_bar_when_single_tab = true
+# その中のタブ 1 つが Claude Code の 1 セッション。タブが 1 つでもタブバーを出し、
+# どのセッションを開いているかを上で確かめられるようにする
+hide_tab_bar_when_single_tab = false
+
+# 状態アイコンを色つきの点ではなく、状態ごとに形の違う記号にする（done / working / blocked を見分けやすく）
+status_indicators = "symbols"
 
 # $session は Claude Code の statusline から送るセッション名
 # （dotfiles: claude/herdr-session-label.sh）。同じ名前でタブ名も自動で付け替える。
+# 2 行目: 状態を文字（done / working など）で太字に出し、右にスペース名。
+# 「claude」と出るだけの agent は全部同じなので出さない
 [ui.sidebar.agents]
 rows = [
   ["state_icon", "machine", "$session"],
-  ["agent", "workspace"],
+  [{ token = "state_text", bold = true }, "workspace"],
 ]
 
-# スペースには複数セッションが入るので、セッション名ではなくカテゴリ名（workspace のラベル）を出す
+# スペースには複数セッションが入るので、セッション名ではなくカテゴリ名（workspace のラベル）を出す。
+# branch / git_status はどのスペースも main で見分けに使えないので出さない
 [ui.sidebar.spaces]
 rows = [
   ["state_icon", "workspace"],
-  ["branch", "git_status"],
 ]
+
+# 裏のスペースのエージェントが完了・確認待ちになったら、herdr の中で右下にポップアップを出す
+[ui.toast]
+delivery = "herdr"
