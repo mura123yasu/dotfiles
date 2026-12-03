@@ -46,6 +46,7 @@ lock="$cache_dir/$key.lock"
 mkdir "$lock" 2>/dev/null || exit 0
 trap 'rmdir "$lock" 2>/dev/null' EXIT
 
+# 状態の文字・経過時間・ctx は herdr-sidebar-info.sh が送る
 herdr pane report-metadata "$HERDR_PANE_ID" --source claude-session-name --token "session=$name" >/dev/null 2>&1 || exit 0
 # 処理済みの印（$cache）は振り分けが終わってから書く。途中で失敗したら次の statusline で再挑戦する
 mark_done() { printf '%s' "$name" >"$cache"; }

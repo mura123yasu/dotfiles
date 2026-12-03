@@ -2,20 +2,37 @@ onboarding = false
 
 [ui]
 # workspace（スペース）はカテゴリ単位（例: Copilot エージェント / GAS アプリ / よろず）で、
-# その中のタブ 1 つが Claude Code の 1 セッション。タブが 1 つのときはタブバー（「1 +」の行）を出さない
-hide_tab_bar_when_single_tab = true
+# その中のタブ 1 つが Claude Code の 1 セッション。タブが 1 つでもタブバーを出し、
+# どのセッションを開いているかを上で確かめられるようにする
+hide_tab_bar_when_single_tab = false
 
-# $session は Claude Code の statusline から送るセッション名
-# （dotfiles: claude/herdr-session-label.sh）。同じ名前でタブ名も自動で付け替える。
+# 状態アイコンを色つきの点ではなく、状態ごとに形の違う記号にする（done / working / blocked を見分けやすく）
+status_indicators = "symbols"
+
+# 1 行目はセッション名（$session。claude/herdr-session-label.sh が送る）を白の太字で。
+# 2 行目は「done / 3m ago / RC」。claude/herdr-sidebar-info.sh が状態ごとに別のトークンで送るので、
+# working は黄・done は緑・blocked は赤（いずれも太字）、idle は色なしで出る。
+# 1 行を 1 トークンにしているのは、herdr がトークンの間に「·」を入れるため
 [ui.sidebar.agents]
 rows = [
-  ["state_icon", "machine", "$session"],
-  ["agent", "workspace"],
+  ["state_icon", "machine", { token = "$session", fg = "#ffffff", bold = true }],
+  [
+    { token = "$st_working", fg = "#f9e2af", bold = true },
+    { token = "$st_done", fg = "#a6e3a1", bold = true },
+    { token = "$st_blocked", fg = "#f38ba8", bold = true },
+    "$st_idle",
+  ],
 ]
 
-# スペースには複数セッションが入るので、セッション名ではなくカテゴリ名（workspace のラベル）を出す
+# スペースには複数セッションが入るので、セッション名ではなくカテゴリ名（workspace のラベル）を出す。
+# branch / git_status はどのスペースも main で見分けに使えないので出さず、
+# 2 行目にセッション数と完了・確認待ち・処理中の件数（$summary。herdr-sidebar-info.sh が送る）を出す
 [ui.sidebar.spaces]
 rows = [
   ["state_icon", "workspace"],
-  ["branch", "git_status"],
+  ["$summary"],
 ]
+
+# 裏のスペースのエージェントが完了・確認待ちになったら、herdr の中で右下にポップアップを出す
+[ui.toast]
+delivery = "herdr"
