@@ -4,8 +4,7 @@
 # statusline-command.sh から、statusline の入力 JSON を stdin に渡して呼ばれる。
 # herdr の外（HERDR_PANE_ID が無い）では何もしない。
 #
-# - Agents 1 行目: 「セッション名 / スペース名」（$title）
-# - Agents 2 行目: 「idle / 49m ago / RC」（$info）。working / done / blocked は state_text で色付きに出す
+# - Agents 2 行目: 「done / 3m ago / RC」。状態ごとのトークン（$st_*）に入れて、色は config.toml で付ける
 # - Spaces 2 行目: 「3 sessions / 1 done / 1 working」（$summary）
 #
 # statusline は頻繁に走るので、10 秒に 1 回まで・値が変わったときだけ送る。
@@ -68,37 +67,27 @@ if [ -n "$session_id" ]; then
   done
 fi
 
-# --- 1 行目: 「セッション名 / スペース名」 ---
-name=$(printf '%s' "$input" | jq -r '.session_name // empty' 2>/dev/null)
-ws_label=""
-[ -n "$ws_id" ] && ws_label=$(herdr workspace get "$ws_id" 2>/dev/null | jq -r '.result.workspace.label // empty')
-title=$(printf '%s\n' "$name" "$ws_label" | awk 'NF' | paste -sd '/' - | sed 's#/# / #g')
-
-# --- 2 行目: 「idle / 49m ago / RC」 ---
-# working / done / blocked は herdr の state_text（状態ごとの色）で出す。
-# idle は色を付けずに、ほかの情報と同じ色で出したいので、state_text では見えない文字にして $info の先頭に入れる
-# （state_text は空にできない。空文字や半角スペースは受け付けられないので U+2800 点字の空白を使う）
-idle_word=""
-[ "$status" = "idle" ] && idle_word="idle"
-info=$(printf '%s\n' "$idle_word" "$ago" "$rc" | awk 'NF' | paste -sd '/' - | sed 's#/# / #g')
-
-# token の値は空にできないので、空のときは消す
-token_arg() {
-  if [ -n "$2" ]; then
-    printf '%s\n' "--token" "$1=$2"
-  else
-    printf '%s\n' "--clear-token" "$1"
-  fi
-}
+# --- 2 行目: 「done / 3m ago / RC」「idle / 2d ago / RC」 ---
+# 状態ごとに別のトークン（$st_working / $st_done / $st_blocked / $st_idle）に入れ、色は config.toml で付ける。
+# herdr は同じ行のトークンの間に「·」を入れるので、1 行を 1 トークンにまとめて区切りが出ないようにする
+case "$status" in
+  working | done | blocked) state_key="$status" ;;
+  *) state_key="idle"; status="${status:-idle}" ;;
+esac
+line=$(printf '%s\n' "$status" "$ago" "$rc" | awk 'NF' | paste -sd '/' - | sed 's#/# / #g')
 
 pane_args=(
-  --state-label "idle=⠀" --state-label "working=working" --state-label "done=done"
-  --state-label "blocked=blocked" --state-label "unknown=?"
-  # 以前の版が送っていた token を消す
-  --clear-token ago --clear-token ctx --clear-token rc
+  # 以前の版が送っていた token と状態ラベルを消す
+  --clear-token ago --clear-token ctx --clear-token rc --clear-token title --clear-token info
+  --clear-state-labels
 )
-mapfile -t extra < <(token_arg title "$title"; token_arg info "$info")
-pane_args+=("${extra[@]}")
+for k in working done blocked idle; do
+  if [ "$k" = "$state_key" ]; then
+    pane_args+=(--token "st_$k=$line")
+  else
+    pane_args+=(--clear-token "st_$k")
+  fi
+done
 
 pane_cache="$cache_dir/$key.pane"
 pane_sig=$(printf '%s\n' "${pane_args[@]}")
