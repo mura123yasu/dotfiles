@@ -4,9 +4,9 @@
 # statusline-command.sh から、statusline の入力 JSON を stdin に渡して呼ばれる。
 # herdr の外（HERDR_PANE_ID が無い）では何もしない。
 #
-# - Agents: 状態の文字（日本語）、最後に動いてからの時間（$ago）、context の使用率（$ctx）、
-#           リモートコントロールにつながっていれば「RC」（$rc）
-# - Spaces: そのスペースのセッション数と、完了・確認待ち・処理中の件数（$summary）
+# - Agents 1 行目: 「セッション名 / スペース名」（$title）
+# - Agents 2 行目: 「idle / 49m ago / RC」（$info）。working / done / blocked は state_text で色付きに出す
+# - Spaces 2 行目: 「3 sessions / 1 done / 1 working」（$summary）
 #
 # statusline は頻繁に走るので、10 秒に 1 回まで・値が変わったときだけ送る。
 
@@ -44,21 +44,16 @@ if [ "$status" != "working" ] && [ -n "$transcript" ] && [ -f "$transcript" ]; t
   if [ -n "$mtime" ]; then
     d=$((now - mtime))
     if [ "$d" -lt 60 ]; then
-      ago="たった今"
+      ago="just now"
     elif [ "$d" -lt 3600 ]; then
-      ago="$((d / 60))分前"
+      ago="$((d / 60))m ago"
     elif [ "$d" -lt 86400 ]; then
-      ago="$((d / 3600))時間前"
+      ago="$((d / 3600))h ago"
     else
-      ago="$((d / 86400))日前"
+      ago="$((d / 86400))d ago"
     fi
   fi
 fi
-
-# --- context の使用率 ---
-ctx=""
-used_pct=$(printf '%s' "$input" | jq -r '.context_window.used_percentage // empty' 2>/dev/null)
-[ -n "$used_pct" ] && ctx="ctx $(printf '%.0f' "$used_pct")%"
 
 # --- リモートコントロールにつながっているか ---
 # statusline の入力には無いので、Claude Code がプロセスごとに書く ~/.claude/sessions/<pid>.json を見る。
@@ -73,6 +68,20 @@ if [ -n "$session_id" ]; then
   done
 fi
 
+# --- 1 行目: 「セッション名 / スペース名」 ---
+name=$(printf '%s' "$input" | jq -r '.session_name // empty' 2>/dev/null)
+ws_label=""
+[ -n "$ws_id" ] && ws_label=$(herdr workspace get "$ws_id" 2>/dev/null | jq -r '.result.workspace.label // empty')
+title=$(printf '%s\n' "$name" "$ws_label" | awk 'NF' | paste -sd '/' - | sed 's#/# / #g')
+
+# --- 2 行目: 「idle / 49m ago / RC」 ---
+# working / done / blocked は herdr の state_text（状態ごとの色）で出す。
+# idle は色を付けずに、ほかの情報と同じ色で出したいので、state_text では見えない文字にして $info の先頭に入れる
+# （state_text は空にできない。空文字や半角スペースは受け付けられないので U+2800 点字の空白を使う）
+idle_word=""
+[ "$status" = "idle" ] && idle_word="idle"
+info=$(printf '%s\n' "$idle_word" "$ago" "$rc" | awk 'NF' | paste -sd '/' - | sed 's#/# / #g')
+
 # token の値は空にできないので、空のときは消す
 token_arg() {
   if [ -n "$2" ]; then
@@ -82,12 +91,13 @@ token_arg() {
   fi
 }
 
-# 状態の文字。idle も目立たない文字で出す（何も出さないと記号だけが並んで落ち着かない）
 pane_args=(
-  --state-label "idle=待機" --state-label "working=処理中" --state-label "done=完了"
-  --state-label "blocked=確認待ち" --state-label "unknown=?"
+  --state-label "idle=⠀" --state-label "working=working" --state-label "done=done"
+  --state-label "blocked=blocked" --state-label "unknown=?"
+  # 以前の版が送っていた token を消す
+  --clear-token ago --clear-token ctx --clear-token rc
 )
-mapfile -t extra < <(token_arg ago "$ago"; token_arg ctx "$ctx"; token_arg rc "$rc")
+mapfile -t extra < <(token_arg title "$title"; token_arg info "$info")
 pane_args+=("${extra[@]}")
 
 pane_cache="$cache_dir/$key.pane"
@@ -97,16 +107,16 @@ if [ "$(cat "$pane_cache" 2>/dev/null)" != "$pane_sig" ]; then
     && printf '%s' "$pane_sig" >"$pane_cache"
 fi
 
-# --- スペースの集計 ---
+# --- スペースの集計: 「3 sessions / 1 done / 1 working」 ---
 [ -n "$ws_id" ] || exit 0
 summary=$(herdr agent list 2>/dev/null | jq -r --arg w "$ws_id" '
   [.result.agents[] | select(.workspace_id == $w) | .agent_status] as $s
   | def n(x): [$s[] | select(. == x)] | length;
-  ["\($s | length)件"]
-  + (if n("done") > 0 then ["完了\(n("done"))"] else [] end)
-  + (if n("blocked") > 0 then ["確認待ち\(n("blocked"))"] else [] end)
-  + (if n("working") > 0 then ["処理中\(n("working"))"] else [] end)
-  | join(" · ")
+  ["\($s | length) " + (if ($s | length) == 1 then "session" else "sessions" end)]
+  + (if n("done") > 0 then ["\(n("done")) done"] else [] end)
+  + (if n("blocked") > 0 then ["\(n("blocked")) blocked"] else [] end)
+  + (if n("working") > 0 then ["\(n("working")) working"] else [] end)
+  | join(" / ")
 ') || exit 0
 [ -n "$summary" ] || exit 0
 

@@ -9,15 +9,13 @@ hide_tab_bar_when_single_tab = false
 # 状態アイコンを色つきの点ではなく、状態ごとに形の違う記号にする（done / working / blocked を見分けやすく）
 status_indicators = "symbols"
 
-# $session は Claude Code の statusline から送るセッション名
-# （dotfiles: claude/herdr-session-label.sh）。同じ名前でタブ名も自動で付け替える。
-# 2 行目: 状態の文字（日本語。太字）・最後に動いてからの時間・context の使用率・
-# リモートコントロールにつながっていれば RC。
-# 値は claude/herdr-sidebar-info.sh が送る。スペースごとに並ぶのでスペース名は出さない
+# 1 行目は「セッション名 / スペース名」、2 行目は状態（working / done / blocked は太字・状態の色）と
+# 「idle / 49m ago / RC」。値は claude/herdr-sidebar-info.sh が送る。
+# $session（セッション名だけ）は claude/herdr-session-label.sh が送り、タブ名にも使う
 [ui.sidebar.agents]
 rows = [
-  ["state_icon", "machine", "$session"],
-  [{ token = "state_text", bold = true }, { token = "$ago", dim = true }, { token = "$ctx", dim = true }, "$rc"],
+  ["state_icon", "machine", "$title"],
+  [{ token = "state_text", bold = true }, "$info"],
 ]
 
 # スペースには複数セッションが入るので、セッション名ではなくカテゴリ名（workspace のラベル）を出す。
@@ -26,7 +24,7 @@ rows = [
 [ui.sidebar.spaces]
 rows = [
   ["state_icon", "workspace"],
-  [{ token = "$summary", dim = true }],
+  ["$summary"],
 ]
 
 # 裏のスペースのエージェントが完了・確認待ちになったら、herdr の中で右下にポップアップを出す
