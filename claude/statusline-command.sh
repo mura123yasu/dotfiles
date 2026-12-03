@@ -18,9 +18,11 @@ esac
 
 input=$(cat)
 
-# herdr の中なら、サイドバー用にセッション名を送る（statusline の描画は待たせない）
+# herdr の中なら、サイドバー用にセッション名と状態・経過時間・ctx を送る（statusline の描画は待たせない）
 if [ -n "${HERDR_PANE_ID:-}" ]; then
-  printf '%s' "$input" | bash "$(dirname "$(readlink -f "$0")")/herdr-session-label.sh" >/dev/null 2>&1 &
+  herdr_dir="$(dirname "$(readlink -f "$0")")"
+  printf '%s' "$input" | bash "$herdr_dir/herdr-session-label.sh" >/dev/null 2>&1 &
+  printf '%s' "$input" | bash "$herdr_dir/herdr-sidebar-info.sh" >/dev/null 2>&1 &
 fi
 
 # --- Extract fields ---
