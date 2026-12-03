@@ -11,12 +11,13 @@ status_indicators = "symbols"
 
 # $session は Claude Code の statusline から送るセッション名
 # （dotfiles: claude/herdr-session-label.sh）。同じ名前でタブ名も自動で付け替える。
-# 2 行目: 状態の文字（日本語。太字）・最後に動いてからの時間・context の使用率。
+# 2 行目: 状態の文字（日本語。太字）・最後に動いてからの時間・context の使用率・
+# リモートコントロールにつながっていれば RC。
 # 値は claude/herdr-sidebar-info.sh が送る。スペースごとに並ぶのでスペース名は出さない
 [ui.sidebar.agents]
 rows = [
   ["state_icon", "machine", "$session"],
-  [{ token = "state_text", bold = true }, { token = "$ago", dim = true }, { token = "$ctx", dim = true }],
+  [{ token = "state_text", bold = true }, { token = "$ago", dim = true }, { token = "$ctx", dim = true }, "$rc"],
 ]
 
 # スペースには複数セッションが入るので、セッション名ではなくカテゴリ名（workspace のラベル）を出す。

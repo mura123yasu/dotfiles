@@ -4,7 +4,8 @@
 # statusline-command.sh から、statusline の入力 JSON を stdin に渡して呼ばれる。
 # herdr の外（HERDR_PANE_ID が無い）では何もしない。
 #
-# - Agents: 状態の文字（日本語）、最後に動いてからの時間（$ago）、context の使用率（$ctx）
+# - Agents: 状態の文字（日本語）、最後に動いてからの時間（$ago）、context の使用率（$ctx）、
+#           リモートコントロールにつながっていれば「RC」（$rc）
 # - Spaces: そのスペースのセッション数と、完了・確認待ち・処理中の件数（$summary）
 #
 # statusline は頻繁に走るので、10 秒に 1 回まで・値が変わったときだけ送る。
@@ -59,6 +60,19 @@ ctx=""
 used_pct=$(printf '%s' "$input" | jq -r '.context_window.used_percentage // empty' 2>/dev/null)
 [ -n "$used_pct" ] && ctx="ctx $(printf '%.0f' "$used_pct")%"
 
+# --- リモートコントロールにつながっているか ---
+# statusline の入力には無いので、Claude Code がプロセスごとに書く ~/.claude/sessions/<pid>.json を見る。
+# 同じ session_id のファイルが古いプロセスの分も残っているので、生きているプロセスのものだけ使う
+rc=""
+session_id=$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null)
+if [ -n "$session_id" ]; then
+  for f in $(grep -lF "\"$session_id\"" "$HOME"/.claude/sessions/*.json 2>/dev/null); do
+    pid=$(basename "$f" .json)
+    kill -0 "$pid" 2>/dev/null || continue
+    [ -n "$(jq -r '.bridgeSessionId // empty' "$f" 2>/dev/null)" ] && rc="RC"
+  done
+fi
+
 # token の値は空にできないので、空のときは消す
 token_arg() {
   if [ -n "$2" ]; then
@@ -73,7 +87,7 @@ pane_args=(
   --state-label "idle=待機" --state-label "working=処理中" --state-label "done=完了"
   --state-label "blocked=確認待ち" --state-label "unknown=?"
 )
-mapfile -t extra < <(token_arg ago "$ago"; token_arg ctx "$ctx")
+mapfile -t extra < <(token_arg ago "$ago"; token_arg ctx "$ctx"; token_arg rc "$rc")
 pane_args+=("${extra[@]}")
 
 pane_cache="$cache_dir/$key.pane"
