@@ -46,7 +46,11 @@ lock="$cache_dir/$key.lock"
 mkdir "$lock" 2>/dev/null || exit 0
 trap 'rmdir "$lock" 2>/dev/null' EXIT
 
-herdr pane report-metadata "$HERDR_PANE_ID" --source claude-session-name --token "session=$name" >/dev/null 2>&1 || exit 0
+# 状態の文字（config.toml の state_text）を日本語にし、idle は出さない。
+# 空文字や半角スペースは受け付けられないので、見えない文字 U+2800（点字の空白）を入れる
+herdr pane report-metadata "$HERDR_PANE_ID" --source claude-session-name --token "session=$name" \
+  --state-label "idle=⠀" --state-label "working=処理中" --state-label "done=完了" \
+  --state-label "blocked=確認待ち" --state-label "unknown=?" >/dev/null 2>&1 || exit 0
 # 処理済みの印（$cache）は振り分けが終わってから書く。途中で失敗したら次の statusline で再挑戦する
 mark_done() { printf '%s' "$name" >"$cache"; }
 # 名前が空なら振り分けるものが無い
