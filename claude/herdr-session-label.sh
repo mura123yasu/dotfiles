@@ -20,6 +20,29 @@ command -v herdr >/dev/null 2>&1 || exit 0
 export LC_ALL=C.UTF-8
 
 script_dir=$(dirname "$(readlink -f "$0")")
+
+# macOS には tac / timeout が無い（coreutils を入れていれば gtac / gtimeout がある）
+reverse_lines() {
+  if command -v tac >/dev/null 2>&1; then
+    tac "$1"
+  elif command -v gtac >/dev/null 2>&1; then
+    gtac "$1"
+  else
+    tail -r "$1"
+  fi
+}
+run_with_timeout() {
+  local secs="$1"
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$secs" "$@"
+  elif command -v gtimeout >/dev/null 2>&1; then
+    gtimeout "$secs" "$@"
+  else
+    # perl は macOS に標準で入っている。alarm で時間切れのシグナルを予約してから exec する
+    perl -e 'alarm shift; exec @ARGV or die "exec failed: $!\n"' "$secs" "$@"
+  fi
+}
 rules_file="$script_dir/herdr-categories.tsv"
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/herdr"
 learned_file="$state_dir/categories"
@@ -30,7 +53,7 @@ name=$(printf '%s' "$input" | jq -r '.session_name // empty' 2>/dev/null)
 if [ -z "$name" ]; then
   transcript=$(printf '%s' "$input" | jq -r '.transcript_path // empty' 2>/dev/null)
   if [ -n "$transcript" ] && [ -f "$transcript" ]; then
-    name=$(tac "$transcript" | grep -m1 -o '"customTitle":"[^"]*"' | sed 's/^"customTitle":"//; s/"$//')
+    name=$(reverse_lines "$transcript" | grep -m1 -o '"customTitle":"[^"]*"' | sed 's/^"customTitle":"//; s/"$//')
   fi
 fi
 
@@ -110,8 +133,9 @@ if [ -z "$category" ] && command -v claude >/dev/null 2>&1; then
 どれにも合わず、今後も同じジャンルのセッションが増えそうなら、新しいスペース名（作業ジャンルを表す日本語 12 文字以内。セッション名そのものにはしない）を出力してください。
 単発の雑多な作業なら「${default_category}」を出力してください。
 出力はスペース名 1 行だけ。説明や記号は付けないこと。"
-  answer=$(cd "${TMPDIR:-/tmp}" && env -u HERDR_ENV -u HERDR_PANE_ID -u HERDR_SOCKET_PATH -u HERDR_WORKSPACE_ID -u HERDR_TAB_ID \
-    timeout 60 claude -p --model haiku --tools "" --no-session-persistence --strict-mcp-config \
+  answer=$(cd "${TMPDIR:-/tmp}" && run_with_timeout 60 \
+    env -u HERDR_ENV -u HERDR_PANE_ID -u HERDR_SOCKET_PATH -u HERDR_WORKSPACE_ID -u HERDR_TAB_ID \
+    claude -p --model haiku --tools "" --no-session-persistence --strict-mcp-config \
     --settings '{"disableAllHooks":true}' "$prompt" 2>/dev/null | awk 'NF' | tail -n 1)
   answer=$(printf '%s' "$answer" | sed 's/^[[:space:]「"]*//; s/[[:space:]」"。]*$//')
   if [ -n "$answer" ] && [ "${#answer}" -le 20 ] && [[ "$answer" != */* ]]; then
