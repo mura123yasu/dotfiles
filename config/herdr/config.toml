@@ -10,9 +10,9 @@ hide_tab_bar_when_single_tab = false
 status_indicators = "symbols"
 
 # 1 行目はセッション名（$session。claude/herdr-session-label.sh が送る）を白の太字で。
-# 2 行目は「done / 3m ago / RC」。claude/herdr-sidebar-info.sh が状態ごとに別のトークンで送るので、
-# working は黄・done は緑・blocked は赤（いずれも太字）、idle は色なしで出る。
-# 1 行を 1 トークンにしているのは、herdr がトークンの間に「·」を入れるため
+# 2 行目は「done · RC」。claude/herdr-sidebar-info.sh が状態の単語を状態ごとに別のトークンで送るので、
+# 単語だけ working は黄・done は緑・blocked は赤（いずれも太字）、idle は色なしで出る。
+# RC（$rest）は色なし。トークンの間の「·」は herdr が入れる
 [ui.sidebar.agents]
 rows = [
   ["state_icon", "machine", { token = "$session", fg = "#ffffff", bold = true }],
@@ -21,6 +21,7 @@ rows = [
     { token = "$st_done", fg = "#a6e3a1", bold = true },
     { token = "$st_blocked", fg = "#f38ba8", bold = true },
     "$st_idle",
+    "$rest",
   ],
 ]
 
