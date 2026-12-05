@@ -3,7 +3,10 @@
 #
 # - Agents 2 行目: 「done · RC」
 #   状態の単語は状態ごとのトークン（$st_working / $st_done / $st_blocked / $st_idle）に入れて、
-#   色は config.toml で単語にだけ付ける。RC（リモートコントロール接続中）は $rest に入れて色なしで出す
+#   色は config.toml で単語にだけ付ける。
+#   リモートコントロールは、つながっていれば「RC」（$rc_on）、つながっていなければ「no RC」（$rc_off）。
+#   settings.json の remoteControlAtStartup で全セッション自動でつなぐので、「no RC」は
+#   つなぎ忘れ・切れたセッションの目印になる（そのセッションで /remote-control を打てばつながる）
 # - Spaces 2 行目: 「3 sessions / 1 done / 1 working」（$summary）
 #
 # 呼ばれ方は 2 通り:
@@ -28,8 +31,8 @@ key="${HERDR_PANE_ID//[^A-Za-z0-9]/_}"
 
 # --- 表示を作って送る: render <status> <pane_id> ---
 render() {
-  local status="$1" pane_id="$2" rest state_key k
-  rest=$(cat "$cache_dir/$key.rc" 2>/dev/null)
+  local status="$1" pane_id="$2" rc state_key k
+  rc=$(cat "$cache_dir/$key.rc" 2>/dev/null)
 
   case "$status" in
     working | done | blocked) state_key="$status" ;;
@@ -38,7 +41,7 @@ render() {
 
   local args=(
     # 以前の版が送っていた token と状態ラベルを消す
-    --clear-token ago --clear-token ctx --clear-token rc --clear-token title --clear-token info
+    --clear-token ago --clear-token ctx --clear-token rc --clear-token title --clear-token info --clear-token rest
     --clear-state-labels
   )
   for k in working done blocked idle; do
@@ -48,12 +51,12 @@ render() {
       args+=(--clear-token "st_$k")
     fi
   done
-  # token の値は空にできないので、空のときは消す
-  if [ -n "$rest" ]; then
-    args+=(--token "rest=$rest")
-  else
-    args+=(--clear-token rest)
-  fi
+  # token の値は空にできないので、出さない方は消す。判定できなかったとき（空）はどちらも出さない
+  case "$rc" in
+    on) args+=(--token "rc_on=RC" --clear-token rc_off) ;;
+    off) args+=(--token "rc_off=no RC" --clear-token rc_on) ;;
+    *) args+=(--clear-token rc_on --clear-token rc_off) ;;
+  esac
 
   local cache="$cache_dir/$key.pane" sig
   sig=$(printf '%s\n' "${args[@]}")
@@ -126,14 +129,19 @@ printf '%s' "$now" >"$stamp"
 
 # リモートコントロールにつながっているか。statusline の入力には無いので、
 # Claude Code がプロセスごとに書く ~/.claude/sessions/<pid>.json を見る。
-# 同じ session_id のファイルが古いプロセスの分も残っているので、生きているプロセスのものだけ使う
+# 同じ session_id のファイルが古いプロセスの分も残っているので、生きているプロセスのものだけ使う。
+# on / off / 空（生きているプロセスのファイルが見つからず判定できない）
 rc=""
 session_id=$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null)
 if [ -n "$session_id" ]; then
   for f in $(grep -lF "\"$session_id\"" "$HOME"/.claude/sessions/*.json 2>/dev/null); do
     pid=$(basename "$f" .json)
     kill -0 "$pid" 2>/dev/null || continue
-    [ -n "$(jq -r '.bridgeSessionId // empty' "$f" 2>/dev/null)" ] && rc="RC"
+    if [ -n "$(jq -r '.bridgeSessionId // empty' "$f" 2>/dev/null)" ]; then
+      rc="on"
+    elif [ "$rc" != "on" ]; then
+      rc="off"
+    fi
   done
 fi
 printf '%s' "$rc" >"$cache_dir/$key.rc"
