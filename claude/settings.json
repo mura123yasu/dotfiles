@@ -52,6 +52,7 @@
     ]
   },
   "language": "Japanese",
+  "remoteControlAtStartup": true,
   "permissions": {
     "allow": [
       "Bash(git checkout *)",
