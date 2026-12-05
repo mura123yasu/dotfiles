@@ -2,7 +2,9 @@
 # 新しい Claude Code セッションを立ち上げる。herdr の中なら herdr のスペースとして、外なら Windows Terminal で開く。
 # ~/.local/bin/cc-new にリンクされる（install.sh / install.wsl.sh）。
 #
-#   cc-new [セッション名] [--cwd パス] [--prompt 最初の指示] [--resume セッションID] [--no-focus]
+#   cc-new [セッション名] [--cwd パス] [--prompt 最初の指示] [--resume セッションID] [--no-focus] [--rc]
+#
+# --rc（--remote-control）を付けると、リモートコントロールを有効にした状態で起動する
 #
 # herdr の中では:
 # - 「新規: <セッション名>」という仮のスペースを作り、そこで claude を起動する
@@ -15,14 +17,15 @@
 set -euo pipefail
 export LC_ALL=C.UTF-8
 
-name="" cwd="$PWD" prompt="" resume="" focus="--focus"
+name="" cwd="$PWD" prompt="" resume="" focus="--focus" rc=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --cwd) cwd="$2"; shift 2 ;;
     --prompt) prompt="$2"; shift 2 ;;
     --resume) resume="$2"; shift 2 ;;
     --no-focus) focus="--no-focus"; shift ;;
-    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --rc|--remote-control) rc=1; shift ;;
+    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "cc-new: 不明なオプション: $1" >&2; exit 2 ;;
     *) name="$1"; shift ;;
   esac
@@ -31,6 +34,7 @@ cwd=$(cd "$cwd" && pwd)
 
 # claude に渡す引数
 claude_args=()
+[ -n "$rc" ] && claude_args+=(--remote-control)
 if [ -n "$resume" ]; then
   claude_args+=(--resume "$resume")
 else
