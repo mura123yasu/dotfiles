@@ -11,18 +11,27 @@
 # - 名前が無ければ「新規: 名前なし」スペースのまま残る（あとで /rename すれば振り分けられる）
 # - いまいるカテゴリのスペースに直接作らないのは、カテゴリのスペースにいるセッションは振り分けの
 #   対象外になり、ジャンル違いでもそこに残ってしまうため
+#
+# 起動するディレクトリは、--cwd を付けなければ常に local-workspace（WSL は local-workspace-win）。
+# 呼び出し元のディレクトリ（$PWD）は使わない。別のディレクトリで始めたいときだけ --cwd を付ける
 
 set -euo pipefail
 export LC_ALL=C.UTF-8
 
-name="" cwd="$PWD" prompt="" resume="" focus="--focus"
+# 既定の起動ディレクトリ（2026-12-05 ユーザーが決めた）
+default_cwd="$PWD"
+for d in "$HOME/ghq/github.com/mura123yasu/local-workspace-win" "$HOME/ghq/github.com/mura123yasu/local-workspace"; do
+  if [ -d "$d" ]; then default_cwd="$d"; break; fi
+done
+
+name="" cwd="$default_cwd" prompt="" resume="" focus="--focus"
 while [ $# -gt 0 ]; do
   case "$1" in
     --cwd) cwd="$2"; shift 2 ;;
     --prompt) prompt="$2"; shift 2 ;;
     --resume) resume="$2"; shift 2 ;;
     --no-focus) focus="--no-focus"; shift ;;
-    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "cc-new: 不明なオプション: $1" >&2; exit 2 ;;
     *) name="$1"; shift ;;
   esac

@@ -8,6 +8,9 @@
 cc-new <セッション名> [--cwd パス] [--prompt 最初の指示] [--resume セッションID] [--no-focus]
 ```
 
+- **`--cwd` は付けない。** 付けなければ local-workspace（WSL は local-workspace-win）で起動する。
+  作業対象のリポジトリが別でも、そちらで起動しない（2026-12-05 ユーザーが決めた。対象リポジトリは
+  `--prompt` の中で伝える）。ユーザーが起動ディレクトリを明示したときだけ `--cwd` を付ける
 - herdr のソケットを使うので `dangerouslyDisableSandbox: true` で実行する
 - セッション名は必ず付ける（`/rename` と同じ名前になる）。名前でカテゴリのスペース
   （dotfiles `claude/herdr-categories.tsv`）へ自動で振り分けられる。名前が無いと「新規: 名前なし」スペースに残る
