@@ -8,8 +8,9 @@
 # - pane に `$session` トークンを送る（表示位置は ~/.config/herdr/config.toml の [ui.sidebar.agents]）
 # - いまのスペースがカテゴリでなければ（起動直後の個別スペースなど）、カテゴリを決めて
 #   そのスペースへタブとして移す（画面もついていく）。カテゴリのスペースが無ければ作る
-#   - カテゴリはまず herdr-categories.tsv のルールで決め、当たらなければ haiku に選ばせる
-#   - haiku が新しく作ったカテゴリ名は ~/.local/state/herdr/categories に覚える
+#   - カテゴリはまず herdr-categories.tsv のルールで決め、当たらなければ haiku に既存のカテゴリから選ばせる
+#   - haiku には新しいカテゴリを作らせない。合うものが無ければ「よろず」に入れ、溜まったら人がルールを足す
+#     （haiku の命名は当てにならず、作られたカテゴリは PC ごとにばらばらに増えるため）
 # - すでにカテゴリのスペースにいるなら動かさず、タブ名だけセッション名にする
 
 [ -n "${HERDR_PANE_ID:-}" ] || exit 0
@@ -44,8 +45,6 @@ run_with_timeout() {
   fi
 }
 rules_file="$script_dir/herdr-categories.tsv"
-state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/herdr"
-learned_file="$state_dir/categories"
 default_category="よろず"
 
 input=$(cat)
@@ -86,12 +85,11 @@ ws_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.workspace_id // empty')
 pane_cwd=$(printf '%s' "$pane_json" | jq -r '.result.pane.cwd // empty')
 [ -n "$pane_id" ] && [ -n "$ws_id" ] || exit 0
 
-# 既知のカテゴリ = ルールのカテゴリ + 学習したカテゴリ（重複なし・出現順）
+# 既知のカテゴリ = ルールのカテゴリ + よろず（重複なし・出現順）
 known_categories() {
   {
     grep -v '^[[:space:]]*#' "$rules_file" 2>/dev/null | awk -F '\t' 'NF >= 2 && $2 != "" { print $2 }'
     printf '%s\n' "$default_category"
-    cat "$learned_file" 2>/dev/null
   } | awk 'NF && !seen[$0]++'
 }
 
@@ -121,7 +119,7 @@ while IFS=$'\t' read -r pattern cat_name; do
 done <"$rules_file"
 shopt -u nocasematch
 
-# 2) 当たらなければ haiku に選ばせる（herdr のフックや statusline を子プロセスで動かさないよう HERDR_* を外す）
+# 2) 当たらなければ haiku に既存のカテゴリから選ばせる（herdr のフックや statusline を子プロセスで動かさないよう HERDR_* を外す）
 if [ -z "$category" ] && command -v claude >/dev/null 2>&1; then
   list=$(known_categories | paste -sd '/' - | sed 's#/# / #g')
   prompt="Claude Code の作業セッションを、ターミナルのスペース（作業ジャンル別のグループ）に振り分けます。
@@ -129,20 +127,17 @@ if [ -z "$category" ] && command -v claude >/dev/null 2>&1; then
 セッション名: ${name}
 作業ディレクトリ: ${pane_cwd}
 
-既存のスペースに合うものがあれば、その名前を一字一句そのまま出力してください。
-どれにも合わず、今後も同じジャンルのセッションが増えそうなら、新しいスペース名（作業ジャンルを表す日本語 12 文字以内。セッション名そのものにはしない）を出力してください。
-単発の雑多な作業なら「${default_category}」を出力してください。
+既存のスペースのうち、明らかに合うものがあれば、その名前を一字一句そのまま出力してください。
+はっきり合うものが無ければ「${default_category}」を出力してください。新しいスペース名は作らないこと。
 出力はスペース名 1 行だけ。説明や記号は付けないこと。"
   answer=$(cd "${TMPDIR:-/tmp}" && run_with_timeout 60 \
     env -u HERDR_ENV -u HERDR_PANE_ID -u HERDR_SOCKET_PATH -u HERDR_WORKSPACE_ID -u HERDR_TAB_ID \
     claude -p --model haiku --tools "" --no-session-persistence --strict-mcp-config \
     --settings '{"disableAllHooks":true}' "$prompt" 2>/dev/null | awk 'NF' | tail -n 1)
   answer=$(printf '%s' "$answer" | sed 's/^[[:space:]「"]*//; s/[[:space:]」"。]*$//')
-  if [ -n "$answer" ] && [ "${#answer}" -le 20 ] && [[ "$answer" != */* ]]; then
+  # 既存のカテゴリ以外を返してきたら使わない（よろずに入れる）
+  if [ -n "$answer" ] && is_category "$answer"; then
     category="$answer"
-    if ! is_category "$category"; then
-      mkdir -p "$state_dir" && printf '%s\n' "$category" >>"$learned_file"
-    fi
   fi
 fi
 [ -n "$category" ] || category="$default_category"
