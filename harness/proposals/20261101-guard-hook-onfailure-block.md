@@ -47,3 +47,16 @@ sources:
 
 同じテーマの `20261015-hook-onfailure-block.md`（PR #55）をこのファイルに統合した。そちらにだけあった注意点:
 - 設定後に guard.sh が恒常的に失敗すると Bash がすべてブロックされて詰む。導入直後に必ず動作確認する
+
+## 追記（2026-12-15）
+
+公式ドキュメント（`code.claude.com/docs/en/hooks`）の再確認で、Stop/SubagentStop 系フックについて
+「hook の失敗は `onFailure` の影響を受けず、Claude can't repair a hook that won't run」という記載を確認した。
+これは「フックが実行はされたが異常終了・タイムアウトした」場合と「フックのコマンド自体が起動できなかった
+（スクリプト不在・実行権限なし・bash/jq 不在等）」場合は別の失敗モードであることを示唆している。
+`onFailure: "block"` は前者（起動はしたが失敗した）には効くが、後者（そもそも起動できない）には
+「ブロックする hook 自体が機能していない」ため効果が及ばない可能性がある。実装時は `onFailure` の
+追加だけで安心せず、guard.sh が各 OS で実際に実行可能（shebang・実行権限・jq 依存）であることを
+別途継続確認する運用（例: dotfiles-drift-check での存在確認）とセットにすることを推奨する。
+なお本リポジトリの guard.sh 自体は `permissionDecision: "deny"` を正しく返す実装になっており
+（`continue: false` 単独の誤用ではない）、この点は公式仕様と整合していることも確認した。

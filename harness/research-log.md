@@ -12,6 +12,48 @@
 
 -->
 
+## 2026-12-15
+
+- 確認した範囲: CHANGELOG v2.1.347 まで（v2.1.336〜347 を精査。v2.1.221〜267 は依然未精査のまま
+  残存）/ 公式ドキュメント settings（Settings files and precedence）を本日時点で再確認、併せて
+  scheduled task 仕様ページ（`code.claude.com/docs/en/routines`）を今回新規に確認（hooks・
+  sub-agents・settings-reference.md 本体は今回は未確認） / Anthropic News・Engineering ブログを
+  2026-12-15 まで確認（Engineering 最新は 2026-11-25 で変化なし。News に Claude Code 関連の
+  新規発表なし） / コミュニティは引き続き新規の一次情報は確認できず（dev.to は検索結果の断片のみ、
+  本文未取得。Reddit・Hacker News・Medium・Substack は今回未試行）
+- 主な発見: (1) 公式ドキュメント `routines`（scheduled task 仕様）で「Claude Code は
+  `claude/` プレフィックス付きブランチを作成する」「セッションはイベントをまたいで再利用されない」
+  と確認。固定ブランチ名の再利用を前提にした運用（前回サイクルで導入した「固定ブランチ
+  `harness/research-inbox` に積む」方針）が、実際にはセッションごとにブランチ名へランダム
+  サフィックスが付与される本実行環境では成立しないことが、今回まさにその通り再発した
+  （前回の `harness/research-inbox-a8rjtr` に対し、今回は別名 `harness/research-inbox-wgqpf7`
+  が採番された）ため起案した。(2) 公式 settings ドキュメントで
+  `permissions.defaultMode` の `auto`/`bypassPermissions` は project/local スコープからは
+  効かず user か managed スコープで設定する必要があると確認。本リポジトリの `claude/settings.json`
+  は `~/.claude/settings.json`（user スコープ）にリンクされる運用のため、現状は問題ないことを
+  確認できた（起案なし、確認のみ）。(3) CHANGELOG v2.1.345 で「skill/command/agent が宣言する
+  フックの承認確認は auto mode では無視される」ことを確認。既存の保留提案
+  `20261115-unattended-skill-permission.md`（無人実行向けの permissions.allow 追加）の前提に
+  関わる新情報のため追記した。(4) CHANGELOG v2.1.345 で PreToolUse/Stop フックの入力 JSON に
+  `model`/`context_window` が追加されたこと、v2.1.346 で `claude -p` がスキルのプロンプト生成
+  失敗時に exit 1 を返すようになったことを確認し、それぞれ既存の保留提案
+  （`20260901-model-switch-hook-logging.md`、`20260720-autoloop.md`）に追記した。(5) hooks
+  ドキュメントの再確認（コミュニティ担当エージェント経由）で、PreToolUse は exit 2 または
+  `permissionDecision: "deny"` でのみブロックされ `continue: false` 単独では効かないこと、
+  Stop/SubagentStop はフックが「起動自体に失敗した」場合は `onFailure` の対象外になりうる
+  ことを確認。本リポジトリの guard.sh は既に `permissionDecision: "deny"` を正しく使っており
+  問題ないことを確認した上で、既存の保留提案 `20261101-guard-hook-onfailure-block.md` に
+  後者の注意点を追記した
+- 提案: 新規起案1件（status: proposed）→ `20261215-research-inbox-branch-suffix.md`。既存の
+  保留提案4件（`20261101-guard-hook-onfailure-block.md`、`20261115-unattended-skill-permission.md`、
+  `20260901-model-switch-hook-logging.md`、`20260720-autoloop.md`）に新知見を追記（起案数には
+  含めない）。status: rejected の提案は本リポジトリに存在せず、再提案の重複チェックは不要だった
+- 備考: 作業ブランチは前回サイクルの未マージ inbox ブランチ `harness/research-inbox-a8rjtr`
+  （PR #69）の内容を今回の作業ブランチ `harness/research-inbox-wgqpf7` に `git merge` で
+  取り込んでから続行した（環境がブランチ名を再利用できないための回避策。詳細は
+  `20261215-research-inbox-branch-suffix.md` を参照）。本来の「固定ブランチに積み直す」運用が
+  機能していないため、次回サイクルも同様の手動マージが必要になる見込み
+
 ## 2026-12-01
 
 - 確認した範囲: CHANGELOG v2.1.333 まで（v2.1.326〜333 を精査。v2.1.221〜267 は依然未精査のまま

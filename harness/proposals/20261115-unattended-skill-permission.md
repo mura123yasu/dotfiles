@@ -38,3 +38,14 @@ sources:
   スキル内部の各 Bash コマンドは `allowed-tools` と既存の `permissions.allow/ask/deny` で
   別途制御されているため、過剰な権限付与にはならない見込みだが未確証
 - 両 OS（macOS / WSL）で共通の `settings.json` のため、影響範囲は両端末
+
+## 追記（2026-12-15）
+
+公式 CHANGELOG v2.1.345 で「skill/command/agent が宣言するフックの承認確認は auto mode では無視される」
+という変更を確認した（本サイクルの調査自体も auto mode の scheduled task として実行されている）。
+「無視される」の具体的な意味（常に許可扱いで素通りするのか、常に拒否扱いで無人実行が止まるのか）が
+調査報告の時点では確定できていない。もし「常に拒否」側であれば、本提案の `permissions.allow` への
+`Skill(github-push)` 追加だけでは無人実行時の確認待ちを回避できず、別の対処（`denyInsteadOfPrompting`
+の提案 `20261115-deny-instead-of-prompting.md` との組み合わせ等）が必要になる可能性がある。
+実装前に `claude-code-guide` エージェントで v2.1.325（確認ゲート導入）と v2.1.345（auto mode での
+扱い）の正確な挙動を合わせて確認すること（SKILL.md Gotchas 準拠）。

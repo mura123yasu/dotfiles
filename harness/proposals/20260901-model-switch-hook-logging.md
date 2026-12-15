@@ -38,3 +38,13 @@ sources:
   実装時は「何も出力しない＝許可」の仕様を確認してから書く
 - 個人 dotfiles のため他ユーザーへの影響はなし。両 OS（install.sh / install.wsl.sh）で
   スクリプトのリンクを通す必要がある
+
+## 追記（2026-12-15）
+
+公式 CHANGELOG v2.1.345 で、PreToolUse / Stop フックの入力 JSON に `model` と `context_window`
+フィールドが追加されたことを確認した。これにより、新しいフックイベント（PreModelSwitch/
+PostModelSwitch）を追加しなくても、既存の PreToolUse（guard.sh）や Stop（notify.sh）の入力から
+現在のモデル名・コンテキスト残量を拾ってログに残せる可能性がある。実装時はまず
+PreModelSwitch/PostModelSwitch 専用フックを新設する元の案と、既存フックの入力に増えたフィールドを
+使う軽量案のどちらが「切替の発生」を確実に検知できるか（後者は単にモデル名の変化を差分検知する
+だけになり、切替理由までは取れない）を比較してから選ぶこと。
