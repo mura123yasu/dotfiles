@@ -56,8 +56,13 @@ sudo apt-get install -y -qq \
     peco \
     bubblewrap \
     socat \
+    ffmpeg \
+    pipx \
+    sox \
+    libsox-fmt-pulse \
     zsh-autosuggestions \
     zsh-syntax-highlighting
+# sox / libsox-fmt-pulse: Claude Code の音声入力（settings.json の voiceEnabled）が WSLg の PulseAudio から録音するために使う
 
 # gh (GitHub CLI)
 if ! has gh; then

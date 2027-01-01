@@ -21,6 +21,7 @@ docker-ce-cli
 docker-ce-rootless-extras
 docker-compose-plugin
 eza
+ffmpeg
 findutils
 fonts-ubuntu
 fzf
@@ -34,12 +35,14 @@ htop
 init
 jq
 libdebconfclient0
+libsox-fmt-pulse
 login
 motd-news-config
 ncurses-base
 ncurses-bin
 patch
 peco
+pipx
 python3.14
 python3.14-dev
 python3.14-venv
@@ -48,6 +51,7 @@ show-motd
 snapd
 socat
 software-properties-common
+sox
 sysvinit-utils
 tig
 tmux
