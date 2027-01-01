@@ -12,6 +12,53 @@
 
 -->
 
+## 2027-01-01
+
+- 確認した範囲: CHANGELOG v2.1.358 まで（v2.1.348〜358 を精査。v2.1.221〜267 は依然未精査のまま
+  残存）/ 公式ドキュメント hooks（先頭約20万字/全30.9万字のみ、残り約10.8万字は未確認）・
+  sub-agents（全文確認完了）・settings-reference（先頭約20万字/全50.3万字のみ、残り約30.3万字
+  〈env・statusLine・autoMemory・attribution 等の詳細節〉は未確認）を確認 / Anthropic News を
+  2026-12-21 まで確認（Claude Code 関連の新規発表なし。Opus/Sonnet 5.6 発表は確認したがモデル単体の
+  話でハーネスへの直接影響は薄い）/ Anthropic Engineering は 2026-11-25 が引き続き最新で変化なし /
+  コミュニティはこの実行環境の WebFetch ネットワーク許可リストの制約（`dev.to`・`reddit.com`・
+  `medium.com`・`substack.com`・`news.ycombinator.com` 等ほぼ全コミュニティサイトが
+  `getaddrinfo ENOTFOUND` で到達不可、`reddit.com` は WebSearch の allowed_domains 指定自体も拒否）
+  により、本文を実際に取得して検証できたのは GitHub raw コンテンツ（`shanraisshan/claude-code-best-practice`
+  の README、2026-12-18 時点で GitHub Trending 入りを確認）のみ。それ以外（chaen.ai・news.sulat.com・
+  infoq.com 等への言及）は WebSearch の要約・引用スニペット止まりで本文未検証のため、今回はログ・
+  提案の根拠としては採用しなかった
+- 主な発見: (1) CHANGELOG v2.1.349 でサブエージェント同時実行数のデフォルトが 20 から 64
+  （低メモリ機では 32）に変更されたことを確認。既存の保留提案 `20260901-subagent-official-limits-doc.md`
+  に追記した。(2) settings-reference の再確認で `permissions.denyInsteadOfPrompting` が
+  `AskUserQuestion`/`ExitPlanMode`/MCP elicitation を含め「常時」プロンプトを deny に倒す設定である
+  ことが読み取れ、既存の保留提案 `20261115-deny-instead-of-prompting.md` が抱えていた最大の疑問
+  （無人実行限定か常時適用か）に手掛かりが得られたため追記した。(3) sub-agents 仕様に Fork
+  （`Agent(fork)` / `/subtask`）という、会話全体・prompt cache を親セッションと共有する委譲手段が
+  存在することを確認。`model-routing.md` の2軸判断表が前提とする「委譲先は常に fresh context」という
+  枠組みに当てはまらない第三の選択肢のため、新規提案 `20270101-fork-delegation-option.md` を起案した。
+  (4) hooks 仕様に `PermissionRequest` フック（プロンプト表示前に発火し `decision.behavior`/
+  `updatedPermissions` で権限自体を動的に書き換え可能）が存在することを確認。同じ回でコミュニティ
+  （前述の GitHub best-practice README、本文確認済み）でも「permission request を hook 経由で
+  モデルにレビューさせ安全なものは自動承認する」という実践パターンへの言及があったため、既存の
+  保留提案 `20261115-unattended-skill-permission.md` に、本提案の「無人実行は安全側＝deny」という
+  方針とは逆方向の競合案として記録した（採否は別途判断が必要、方針自体は変えていない）。(5) 作業
+  ブランチの採番問題（`harness/research-inbox-*` のランダムサフィックス）が今回で3サイクル連続で
+  再発したことを確認し、既存の保留提案 `20261215-research-inbox-branch-suffix.md` に追記（3回分の
+  実例が揃ったため次回レビューでの優先度を上げるよう推奨を添えた）。(6) コミュニティの
+  GitHub best-practice README（本文確認済み）で「skill の Gotchas セクションは最高信号」
+  「description はトリガーであってサマリーではない」という知見を確認したが、いずれも本リポジトリの
+  CLAUDE.md・SKILL.md 運用が既に採用している方針と一致しており、新規の起案は不要と判断した（確認のみ）
+- 提案: 新規起案1件（status: proposed）→ `20270101-fork-delegation-option.md`。既存の保留提案4件
+  （`20260901-subagent-official-limits-doc.md`、`20261115-deny-instead-of-prompting.md`、
+  `20261115-unattended-skill-permission.md`、`20261215-research-inbox-branch-suffix.md`）に
+  新知見を追記（起案数には含めない）。status: rejected の提案は本リポジトリに存在せず、再提案の
+  重複チェックは不要だった
+- 備考: 作業ブランチは前回サイクルの未マージ inbox ブランチ `harness/research-inbox-wgqpf7`
+  （PR #77。なお #77 自体が遡って #69・#68 の内容を含む）を今回の作業ブランチ
+  `harness/research-inbox-3irupx` に `git merge` で取り込んでから続行した（環境がブランチ名を
+  再利用できないための回避策。3サイクル連続の再発について詳細は
+  `20261215-research-inbox-branch-suffix.md` を参照）
+
 ## 2026-12-15
 
 - 確認した範囲: CHANGELOG v2.1.347 まで（v2.1.336〜347 を精査。v2.1.221〜267 は依然未精査のまま

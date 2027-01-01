@@ -37,3 +37,15 @@ sources:
   可能性が高い
 - 対象は macOS / WSL 共通の `settings.json`。`launchctl` は WSL には存在しないため、
   OS 間での実害の非対称性がある
+
+## 追記（2027-01-01）
+
+公式 settings-reference（2027-01-01 時点で再確認）で、`permissions.denyInsteadOfPrompting`
+は `AskUserQuestion` / `ExitPlanMode` / MCP elicitation を含め、本来プロンプトが出るはずの
+呼び出しを**常に** deny に倒す設定であると明記されていた。「無人実行時限定か、常時適用か」
+という最大のリスクだった疑問について、記載上は「常時適用」寄りであることが今回の調査で
+裏付けられた（ただし実装前に `claude-code-guide` エージェントで settings-reference 本文の
+該当セクションを直接確認する方針は変えない。常時適用であれば、対話セッション中の確認フロー
+自体を失う影響が無視できないため、本提案は「常に有効化」ではなく、スケジュールタスク/`/loop`
+実行時など無人実行の文脈に限定して一時的に設定する運用（`--settings` での上書き等）に
+変更できないか、実装検討時に合わせて確認すること）。

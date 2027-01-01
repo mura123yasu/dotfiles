@@ -49,3 +49,23 @@ sources:
 の提案 `20261115-deny-instead-of-prompting.md` との組み合わせ等）が必要になる可能性がある。
 実装前に `claude-code-guide` エージェントで v2.1.325（確認ゲート導入）と v2.1.345（auto mode での
 扱い）の正確な挙動を合わせて確認すること（SKILL.md Gotchas 準拠）。
+
+## 追記（2027-01-01）
+
+今回の調査で2点、関連情報を確認した。
+
+1. 公式ドキュメント（hooks 仕様）に、`PermissionRequest` フックイベントが存在することを確認した。
+   プロンプト表示の**前**に発火し、`decision.behavior: allow/deny` に加え `updatedPermissions`
+   （`addRules`/`setMode`/`addDirectories` 等）で権限設定自体を書き換えられる。本提案が前提とする
+   「`permissions.allow` への静的な追記」とは別に、「フック側で動的に安全性判定して allow/deny
+   を返す」という選択肢が公式に存在することが分かった
+2. コミュニティ（GitHub `shanraisshan/claude-code-best-practice` README、2026-12-18 時点で
+   GitHub Trending 入り、本文を実際に取得して確認済み）に「permission request を hook 経由で
+   モデル（Opus 相当）にレビューさせ、安全なものは自動承認する（'do not babysit'）」という
+   実践パターンの言及があった
+
+ただし、この「モデルによる自動承認」路線は、本提案および `20261115-deny-instead-of-prompting.md`
+が取っている「無人実行では安全側＝ deny に倒す」という方針とは**逆方向**（安全側＝ allow に倒す）
+であり、確率的な分類器の判断に権限そのものを委ねることになる。採用するかどうかは別途の判断が
+要る競合案として記録するに留め、本提案の方向性（`permissions.allow` への静的追記 → 必要なら
+`denyInsteadOfPrompting` 提案と組み合わせて安全側に倒す）は変えない。
